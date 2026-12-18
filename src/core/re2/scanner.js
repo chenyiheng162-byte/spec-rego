@@ -3,7 +3,7 @@
 
 import { builtinError } from '../operands.js';
 import { CODES, regoError } from '../errors.js';
-import { asciiClass, classLiteral, hex, interval, unicodeClass, word } from './classes.js';
+import { remainder, asciiClass, classLiteral, hex, interval, unicodeClass, word } from './classes.js';
 
 const escapes = new Map(Object.entries({ a: '\x07', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' }));
 const octal = c => c >= '0' && c <= '7';
@@ -151,8 +151,9 @@ export function bracket(s) {
   const start = s.i - 1;
   const negative = s.drop('^');
   const entries = [];
-  let chars = negative ? null : new Set();
+  let chars = new Set();
   let runes = 0;
+  let width = 0;
   do {
     if (s.i === s.source.length) s.fail('ErrMissingBracket', s.source.slice(start));
     const cls = namedClass(s) ?? range(s);
@@ -161,7 +162,10 @@ export function bracket(s) {
       for (const c of cls.chars) chars.add(c);
     } else chars = null;
     runes += cls.runes;
+    width += cls.width ?? 0;
   } while (!s.drop(']'));
+  const test = c => entries.some(check => check(c)) !== negative;
+  if (negative) chars = remainder(test, width);
   const simple = chars && classLiteral(chars);
-  return { test: c => entries.some(check => check(c)) !== negative, runes, simple };
+  return { test, runes, simple };
 }

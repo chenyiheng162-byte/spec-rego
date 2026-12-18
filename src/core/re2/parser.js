@@ -111,7 +111,7 @@ function pushClass(s, parts, at, cls) {
   s.runes += cls.runes;
   const op = cls.simple ? 'literal' : 'rune';
   const key = cls.simple ? literalKey(cls.simple.ch, cls.simple.fold) : Number(s.flags.has('i')) + s.source.slice(at, s.i);
-  parts.push(checked(s, leaf({ op, key, test: cls.test, ...cls.simple })));
+  parts.push(checked(s, leaf({ op, key, ranges: !cls.simple, test: cls.test, ...cls.simple })));
 }
 
 function backslash(s, parts) {

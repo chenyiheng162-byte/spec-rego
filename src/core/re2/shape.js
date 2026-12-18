@@ -50,23 +50,35 @@ export function combine(s, op, nodes, depth = 0) {
   return checked(s, { op, children, size, height, copies });
 }
 
+// Go compares bracketed classes by their ranges, so [ab] and [ba] are one, yet . and [^\n] are two. Sharing them shows
+// only in the depth of the tree, which takes a source of about a thousand characters to reach its limit: the classes of
+// a shorter one are compared by spelling alone.
+function sameSet(a, b) {
+  for (let i = 0; i <= 0x10ffff; i++) {
+    const ch = String.fromCodePoint(i);
+    if (a(ch) !== b(ch)) return false;
+  }
+  return true;
+}
+
 // Only literals, character classes and exact counts of a single character can be shared.
 // Factoring a variable-length expression could change which capture wins a priority tie.
-function sameAtom(a, b) {
+function sameAtom(s, a, b) {
   if (!a || !b || a.op !== b.op) return false;
   if (a.op === 'repeat') {
-    return a.min === a.max && b.min === b.max && a.min === b.min && a.sub.test && sameAtom(a.sub, b.sub);
+    return a.min === a.max && b.min === b.max && a.min === b.min && a.lazy === b.lazy && a.sub.test && sameAtom(s, a.sub, b.sub);
   }
-  return a.key !== undefined && a.key === b.key && a.fold === b.fold;
+  if (a.key === undefined || b.key === undefined) return false;
+  return (a.key === b.key && a.fold === b.fold) || (a.ranges && b.ranges && s.source.length >= 900 && sameSet(a.test, b.test));
 }
 
 const partsOf = node => node.op === 'seq' ? node.children : [node];
 
-function sharedLength(first, other, limit) {
-  if (!sameAtom(first[0], other[0])) return 0;
+function sharedLength(s, first, other, limit) {
+  if (!sameAtom(s, first[0], other[0])) return 0;
   if (first[0].op !== 'literal') return 1;
   let n = 1;
-  while (n < limit && first[n].op === 'literal' && first[n].fold === first[0].fold && sameAtom(first[n], other[n])) n++;
+  while (n < limit && first[n].op === 'literal' && first[n].fold === first[0].fold && sameAtom(s, first[n], other[n])) n++;
   return n;
 }
 
@@ -79,7 +91,7 @@ function factor(s, nodes, depth) {
     let length = first.length;
     let end = i + 1;
     for (; end < nodes.length; end++) {
-      const n = sharedLength(first, partsOf(nodes[end]), length);
+      const n = sharedLength(s, first, partsOf(nodes[end]), length);
       if (!n) break;
       length = n;
     }

@@ -70,6 +70,7 @@ export function asciiClass(name, fold, named) {
 
 export function interval(lo, hi, fold) {
   const cls = group(c => c.codePointAt(0) >= lo && c.codePointAt(0) <= hi, fold, false);
+  cls.width = hi - lo + 1;
   if (hi - lo <= 1) {
     const chars = new Set();
     for (let i = lo; i <= hi; i++) {
@@ -79,6 +80,16 @@ export function interval(lo, hi, fold) {
     cls.chars = chars;
   }
   return cls;
+}
+
+// What a negated class of ranges so wide that at most two characters may be left still matches, else null.
+export function remainder(test, width) {
+  if (width < 0x110000 - 2) return null;
+  const chars = new Set();
+  for (let i = 0; i <= 0x10ffff && chars.size < 3; i++) {
+    if (test(String.fromCodePoint(i))) chars.add(String.fromCodePoint(i));
+  }
+  return chars;
 }
 
 // A singleton or a complete two-rune fold pair counts as a literal for Go's depth checks.

@@ -50,3 +50,19 @@ test('height, counted expansion and character-table budgets', () => {
   assert.throws(() => compileRegex('(xx?){1000}'.repeat(1000)), /expression too large/);
   assert.throws(() => compileRegex('\\pL'.repeat(27000)), /expression too large/);
 });
+
+test('classes of one set and repeats of one mode share their prefix before the depth is checked', () => {
+  const valid = (n, body) => !tooDeep('('.repeat(n) + body + ')'.repeat(n));
+  const tooDeep = source => {
+    try {
+      compileRegex(source);
+      return false;
+    } catch (error) {
+      assert.match(error.message, /expression nests too deeply/);
+      return true;
+    }
+  };
+  assert.equal(valid(998, '[ab]x|[ba]y'), true);
+  assert.equal(valid(998, '.x|[^\\n]y'), false);
+  assert.equal(valid(997, 'a{2}x|a{2}?y'), false);
+});
