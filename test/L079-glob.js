@@ -71,3 +71,8 @@ test('glob.quote_meta escapes only the 7 glob meta characters', () => {
   assert.equal(evalValue('p := glob.quote_meta(input); glob.match(p, ["."], input)', { input: '"*{a,b}[0-9]?\\\\.x"' }), true);
   expectError('glob.quote_meta(input)', 'eval_type_error', 'glob.quote_meta: operand 1 must be string but got number', { input: '1' });
 });
+
+test('patterns whose cache keys read the same share the first one compiled', () => {
+  assert.deepEqual(evalValue('[glob.match("-", null, ""), glob.match("", ["-"], "")]'), [false, false]);
+  assert.deepEqual(evalValue('[glob.match("", ["-"], ""), glob.match("-", null, "")]'), [true, true]);
+});

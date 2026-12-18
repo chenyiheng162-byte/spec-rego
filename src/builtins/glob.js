@@ -16,6 +16,22 @@ import { compileGlob } from './glob/parse.js';
 
 const DOT_DELIMITERS = Object.freeze([46]);
 
+// Compiled patterns of one query, shared by every context derived in it: OPA keys them by the pattern, a dash and the
+// delimiters run together, so a later call whose key reads the same gets the earlier call's pattern.
+const compiledOf = new WeakMap();
+
+function compile(pattern, delimiters, ctx) {
+  let cache = compiledOf.get(ctx.builtinErrors);
+  if (!cache) compiledOf.set(ctx.builtinErrors, cache = new Map());
+  const key = `${pattern}-${String.fromCodePoint(...(delimiters ?? []))}`;
+  let compiled = cache.get(key);
+  if (compiled) return compiled;
+  compiled = compileGlob(pattern, delimiters);
+  if (compiled.error) throw builtinError('glob.match', compiled.error);
+  cache.set(key, compiled);
+  return compiled;
+}
+
 function readDelimiters(value) {
   if (value === null) return null;
   if (!isArray(value)) throw operandTypeError('glob.match', 2, value, 'array', 'null');
@@ -31,13 +47,11 @@ function readDelimiters(value) {
   return codes.length === 0 ? DOT_DELIMITERS : codes;
 }
 
-function globMatch([pattern, delimiters, text]) {
+function globMatch([pattern, delimiters, text], { ctx }) {
   const pat = operandOf('glob.match', 1, pattern, 'string');
   const seps = readDelimiters(delimiters);
   const str = operandOf('glob.match', 3, text, 'string');
-  const compiled = compileGlob(pat, seps);
-  if (compiled.error) throw builtinError('glob.match', compiled.error);
-  return matchGlob(compiled.pattern, str);
+  return matchGlob(compile(pat, seps, ctx).pattern, str);
 }
 
 function globQuoteMeta([pattern]) {
